@@ -329,5 +329,59 @@
   } catch(e) { console.warn('Conteúdo dinâmico indisponível:',e); }
 })();
 </script>
+
+<!-- ADMIN_PANEL_QUERY_ROUTE -->
+<script>
+(function(){
+  if(new URLSearchParams(location.search).get('admin')!=='1') return;
+  document.title='Painel administrativo — Protocolo de 21 dias';
+  document.body.innerHTML=`
+  <main style="max-width:760px;margin:28px auto;padding:20px;font-family:Arial,sans-serif;color:#243128">
+    <section style="background:#fff;padding:24px;border:1px solid #dfe7df;border-radius:16px">
+      <h1>Painel — Protocolo de 21 dias</h1>
+      <p>Área privada. Entre com o e-mail autorizado. Receberá uma ligação de acesso por e-mail.</p>
+      <div id="adm-login"><label>E-mail de administrador</label><input id="adm-email" type="email" value="esmaelmanuelfranque7@gmail.com" style="display:block;width:100%;padding:13px;margin:8px 0;border:1px solid #cbd5cc;border-radius:8px">
+      <button id="adm-send" style="padding:13px 18px;background:#15803d;color:white;border:0;border-radius:8px">Enviar ligação de acesso</button></div>
+      <div id="adm-editor" hidden><p id="adm-who"></p><label for="adm-json">Conteúdo da página (JSON)</label>
+      <textarea id="adm-json" spellcheck="false" style="display:block;width:100%;min-height:340px;padding:12px;font:14px monospace"></textarea>
+      <p>Para imagens, use caminhos relativos existentes, como assets/imagem.png.</p>
+      <button id="adm-save" style="padding:13px 18px;background:#15803d;color:white;border:0;border-radius:8px">Guardar e publicar</button>
+      <button id="adm-logout" style="padding:13px 18px;background:#526157;color:white;border:0;border-radius:8px">Terminar sessão</button></div>
+      <p id="adm-status" style="padding:12px;background:#eef6ee;border-radius:8px;white-space:pre-wrap">A carregar…</p>
+      <p><a href="/">Voltar à página pública</a></p>
+    </section>
+  </main>`;
+  const loadLib=()=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=resolve;s.onerror=reject;document.head.appendChild(s)});
+  loadLib().then(async()=>{
+    const db=window.supabase.createClient('https://rqiqskvcaiwilfztvbjs.supabase.co','sb_publishable_SZ5Qd5K6INKz7IYo2md4WQ_Z0m64n-E');
+    const el=id=>document.getElementById(id), say=t=>el('adm-status').textContent=t;
+    async function load(){
+      const {data:{session}}=await db.auth.getSession();
+      el('adm-login').hidden=!!session;el('adm-editor').hidden=!session;
+      if(!session)return;
+      const {data:{user}}=await db.auth.getUser();el('adm-who').textContent='Sessão iniciada: '+user.email;
+      const {data,error}=await db.from('site_content').select('content,published').eq('id',1).single();
+      if(error){say('Erro ao carregar: '+error.message);return;}
+      el('adm-json').value=JSON.stringify(data.content||{},null,2);say(data.published?'Página publicada.':'Página ainda não publicada.');
+    }
+    el('adm-send').onclick=async()=>{
+      const email=el('adm-email').value.trim().toLowerCase();
+      if(email!=='esmaelmanuelfranque7@gmail.com'){say('Este e-mail não está autorizado.');return;}
+      say('A enviar ligação segura…');
+      const {error}=await db.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+'/?admin=1'}});
+      say(error?'Erro: '+error.message:'Se o endereço estiver autorizado, receberá uma ligação. Verifique também o spam.');
+    };
+    el('adm-save').onclick=async()=>{
+      let content;try{content=JSON.parse(el('adm-json').value)}catch(e){say('JSON inválido: '+e.message);return;}
+      say('A guardar…');
+      const {error}=await db.from('site_content').upsert({id:1,content,published:true,updated_at:new Date().toISOString()});
+      say(error?'Não foi possível guardar: '+error.message:'Alterações guardadas e publicadas. Atualize a página pública.');
+    };
+    el('adm-logout').onclick=async()=>{await db.auth.signOut();await load();say('Sessão terminada.');};
+    db.auth.onAuthStateChange(()=>load());await load();
+  }).catch(()=>{document.body.innerHTML='<p style="font-family:Arial;padding:24px">Não foi possível carregar o serviço de autenticação. Verifique a ligação à internet e tente novamente.</p>';});
+})();
+</script>
+
 </body>
 </html>
