@@ -296,5 +296,38 @@
   // Navegação suave para as secções da página.
   document.documentElement.style.scrollBehavior = 'smooth';
 </script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(async function loadPublishedContent(){
+  try {
+    const client=window.supabase.createClient(
+      'https://rqiqskvcaiwilfztvbjs.supabase.co',
+      'sb_publishable_SZ5Qd5K6INKz7IYo2md4WQ_Z0m64n-E'
+    );
+    const {data,error}=await client.from('site_content').select('content').eq('id',1).eq('published',true).maybeSingle();
+    if(error||!data||!data.content)return;
+    const c=data.content;
+    const setText=(selector,value)=>{if(typeof value==='string'&&value.trim()){const el=document.querySelector(selector);if(el)el.textContent=value;}};
+    setText('.hero h1',c.heroTitle);
+    setText('.hero .eyebrow',c.heroEyebrow);
+    setText('.hero .container > p:nth-of-type(1)',c.heroIntro);
+    setText('.hero .container > p:nth-of-type(2)',c.heroDescription);
+    setText('.hero .button',c.primaryButton);
+    setText('#oferta h2',c.offerTitle);
+    setText('#oferta .button',c.offerButton);
+    setText('footer .container > strong',c.footerTitle);
+    if(typeof c.heroImage==='string'&&c.heroImage.trim()){const img=document.querySelector('.hero .content-image');if(img)img.src=c.heroImage;}
+    if(typeof c.price==='string'&&c.price.trim()){
+      document.querySelectorAll('.price').forEach(el=>el.textContent=c.price);
+      document.querySelectorAll('.sticky-cta strong').forEach(el=>el.textContent=c.price);
+    }
+    if(Array.isArray(c.faqs)){
+      const section=[...document.querySelectorAll('main section')].find(s=>s.querySelector('.eyebrow')?.textContent.trim()==='Perguntas frequentes');
+      if(section){const container=section.querySelector('.container');const heading=container?.querySelector('h2');if(container&&heading){container.querySelectorAll('details').forEach(el=>el.remove());c.faqs.forEach(item=>{if(!item||typeof item.question!=='string'||typeof item.answer!=='string')return;const d=document.createElement('details');const q=document.createElement('summary');const a=document.createElement('p');q.textContent=item.question;a.textContent=item.answer;d.append(q,a);container.append(d);});}}
+    }
+  } catch(e) { console.warn('Conteúdo dinâmico indisponível:',e); }
+})();
+</script>
 </body>
 </html>
